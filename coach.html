@@ -329,13 +329,33 @@
     </div>
   </div>
 
+  <!-- TYP TRENINGU -->
+  <div class="card">
+    <div class="label">Co chcesz dziś robić?</div>
+    <div class="option-group" id="typ-group">
+      <label><input type="radio" name="typ" value="coach decyduje" checked><span>🤷 Coach decyduje</span></label>
+      <label><input type="radio" name="typ" value="siła"><span>🏋️ Siła</span></label>
+      <label><input type="radio" name="typ" value="bieg"><span>🏃 Bieg</span></label>
+      <label><input type="radio" name="typ" value="siła + bieg"><span>🏋️+🏃 Siła i bieg</span></label>
+    </div>
+  </div>
+
+  <!-- MIEJSCE -->
+  <div class="card">
+    <div class="label">Gdzie?</div>
+    <div class="option-group" id="miejsce-group">
+      <label><input type="radio" name="miejsce" value="siłownia" checked><span>🏋️ Siłownia</span></label>
+      <label><input type="radio" name="miejsce" value="dom"><span>🏠 Dom</span></label>
+      <label><input type="radio" name="miejsce" value="na zewnątrz"><span>🌳 Na zewnątrz</span></label>
+    </div>
+  </div>
+
   <!-- WARUNKI -->
   <div class="card">
-    <div class="label">Warunki i dostępność</div>
+    <div class="label">Warunki</div>
     <div class="option-group" id="warunki-group">
       <label><input type="checkbox" value="temperatura powyżej 25°C"><span>🌡️ Temp &gt;25°C</span></label>
       <label><input type="checkbox" value="trening z psem"><span>🐕 Z psem</span></label>
-      <label><input type="checkbox" value="dostęp do siłowni"><span>🏋️ Siłownia</span></label>
       <label><input type="checkbox" value="dostępny rower"><span>🚴 Rower</span></label>
     </div>
   </div>
@@ -399,6 +419,8 @@ async function generate() {
     czas_min: parseInt(document.getElementById('czas').value),
     mph_status: getMph(),
     warunki: getWarunki(),
+    typ: document.querySelector('input[name="typ"]:checked')?.value || 'coach decyduje',
+    miejsce: document.querySelector('input[name="miejsce"]:checked')?.value || 'siłownia',
     komentarz: document.getElementById('komentarz').value.trim(),
   };
 

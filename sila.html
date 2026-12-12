@@ -67,6 +67,8 @@
     .chip.sug { border-color: #2563eb; color: #bfdbfe; background: #172554; }
     .chip.sel { background: #166534; border-color: #22c55e; color: #dcfce7; }
     .chip.search { border-style: dashed; color: #94a3b8; }
+    .chip small { font-size: 0.62rem; opacity: .7; margin-left: 6px; text-transform: uppercase; letter-spacing: .04em; }
+    .mini.fix { color: #fbbf24; border: 1px solid #78350f; }
 
     .savebar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(15,17,23,0.96); border-top: 1px solid #2d3348; padding: 12px 16px; z-index: 90; }
     .savebar .in { max-width: 520px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
@@ -258,9 +260,10 @@ function garminGuess(block) {
 
 function suggestions(bi, block) {
   const out = [];
-  const add = id => { if (id && EX[id] && !out.includes(id)) out.push(id); };
-  for (const h of S.prev.slice(0, 3)) add(h.order[bi]);   // ta sama pozycja w ostatnich treningach
-  add(garminGuess(block));
+  S.sugSrc = S.sugSrc || {};
+  const add = (id, src) => { if (id && EX[id] && !out.includes(id)) { out.push(id); S.sugSrc[bi + ':' + id] = src; } };
+  for (const h of S.prev.slice(0, 3)) add(h.order[bi], 'ostatnio');   // ta sama pozycja w ostatnich treningach
+  add(garminGuess(block), 'Garmin');
   return out.slice(0, 3);
 }
 
@@ -302,12 +305,13 @@ function renderSession() {
               <button class="mini" onclick="toggleDel(${s.i})">${del ? 'przywróć' : 'usuń'}</button>`;
       } else {
         h += `<span class="rk">${reps(s) ?? '?'} × ${kg(s) != null ? fmtKg(kg(s)) + ' kg' : 'bez obc.'}</span>
-              <span class="du">${Math.round(s.dur)} s</span><span class="fl">${fl ? '⚠ ' + fl : ''}</span>`;
+              <span class="du">${Math.round(s.dur)} s</span><span class="fl">${fl ? '⚠ ' + fl : ''}</span>
+              ${fl && !reps(s) ? `<button class="mini fix" onclick="toRest(${s.i})">✓ to odpoczynek</button>` : ''}`;
       }
       h += `${si > 0 ? `<button class="mini" title="Nowe ćwiczenie od tej serii" onclick="splitAt(${s.i})">✂</button>` : ''}
             <button class="mini" onclick="toggleEdit(${s.i})">${ed ? '✓' : '✎'}</button></div>`;
     });
-    h += `<div class="chips">${chips.map(id => `<button class="chip ${id === b.ex ? 'sel' : (sug.includes(id) ? 'sug' : '')}" onclick="assign(${bi},'${id}')">${esc(exName(id))}</button>`).join('')}
+    h += `<div class="chips">${chips.map(id => `<button class="chip ${id === b.ex ? 'sel' : (sug.includes(id) ? 'sug' : '')}" onclick="assign(${bi},'${id}')">${esc(exName(id))}${sug.includes(id) && id !== b.ex ? `<small>${S.sugSrc[bi + ':' + id]}</small>` : ''}</button>`).join('')}
       <button class="chip search" onclick="openSheet(${bi})">🔍 inne…</button></div></div>`;
   });
 
