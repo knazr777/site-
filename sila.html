@@ -94,6 +94,12 @@
 
     .toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #166534; color: #dcfce7; padding: 10px 16px; border-radius: 10px; font-size: 0.85rem; z-index: 300; display: none; }
     .toast.err { background: #7f1d1d; color: #fecaca; }
+    .rate { display: flex; gap: 4px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+    .rate .sep { width: 10px; }
+    .rb { background: #151b27; border: 1px solid #2d3348; color: #94a3b8; border-radius: 8px; padding: 5px 9px; font-size: 0.78rem; }
+    .rb.on { background: #1e3a5f; border-color: #3b82f6; color: #dbeafe; }
+    .prow { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #252b3b; font-size: 0.85rem; }
+    .prow .grow { flex: 1; }
     .rcand { font-size: 0.8rem; color: #94a3b8; display: flex; align-items: center; gap: 8px; padding: 4px 0; }
   </style>
 </head>
@@ -173,6 +179,7 @@ function renderList() {
       <span class="badge ${a.tagged ? 'ok' : 'todo'}">${a.tagged ? '✓ otagowany' : 'do otagowania'}</span>
     </div>`).join('');
   if (idx.length > listLimit) h += `<button class="more" onclick="listLimit+=20;renderList()">Pokaż starsze (${idx.length - listLimit})</button>`;
+  h += prefsCard();
   h += maxCard();
   $('app').innerHTML = h;
 }
@@ -185,9 +192,33 @@ function maxCard() {
   const f = r => r ? `${fmtKg(r.kg)}×${r.reps}` : '—';
   return `<div class="card" style="margin-top:18px"><div class="label">Maksy (najlepsza seria)</div>
     <table class="mx"><tr><th>Ćwiczenie</th><th>90 dni</th><th>Rekord</th></tr>
-    ${ex.map(([id, v]) => `<tr><td>${esc(v.name)}<div class="muted" style="font-size:.7rem">${esc(pats[v.pattern] || '')}</div></td>
+    ${ex.map(([id, v]) => `<tr><td>${esc(v.name)}<div class="muted" style="font-size:.7rem">${esc(pats[v.pattern] || '')}${v.pair ? ' · kg na hantel' : ''}</div></td>
       <td>${f(v.e1rm_90d)}</td><td title="${v.e1rm_all.date}">${f(v.e1rm_all)}</td></tr>`).join('')}
     </table><p class="muted" style="margin-top:8px;font-size:.72rem">Uzupełnia się z otagowanych treningów.</p></div>`;
+}
+
+/* ---------- PREFERENCJE ---------- */
+const FUN = { 1: '👍', 0: '😐', '-1': '👎' };
+function prefsCard() {
+  const f = BOOT.summary.prefs?.fun || {};
+  const ids = Object.keys(f).filter(id => f[id]).sort((a, b) => f[b] - f[a]);
+  if (!ids.length) return '';
+  return `<div class="card" style="margin-top:18px"><div class="label">Moje preferencje</div>
+    ${ids.map(id => `<div class="prow"><span class="grow">${FUN[f[id]]} ${esc(exName(id))}</span>
+      ${[1, 0, -1].map(v => `<button class="rb ${f[id] === v ? 'on' : ''}" onclick="setPref('${id}',${v})">${FUN[v]}</button>`).join('')}</div>`).join('')}
+    <p class="muted" style="margin-top:8px;font-size:.72rem">Liczy się najnowsza ocena. Coach woli 👍, a 👎 daje tylko jako zamiennik.</p></div>`;
+}
+async function setPref(id, v) {
+  const f = BOOT.summary.prefs.fun;
+  if (v) f[id] = v; else delete f[id];
+  const at = new Date().toLocaleDateString('sv-SE');
+  const sets = {}; for (const [k, x] of Object.entries(f)) sets[k] = { fun: x, at };
+  if (!v) sets[id] = { fun: 0, at };
+  renderList();
+  try {
+    const r = await fetch(`${API}/strength-save`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: '0', sets }) });
+    if (!(await r.json()).ok) throw 0;
+  } catch (e) { toast('Nie zapisano', 1); }
 }
 
 /* ---------- SESJA ---------- */
@@ -198,18 +229,26 @@ async function openSession(id) {
   try { d = await (await fetch(`${API}/strength?id=${id}`)).json(); } catch (e) { toast('Błąd pobierania', 1); return renderList(); }
   const meta = BOOT.index.find(a => a.id === id) || { start: '', dur_min: '?' };
   const tags = d.tags?.sets || {};
-  S = { id, meta, sets: d.sets, ex: {}, edit: {}, breaks: new Set(), joins: new Set(), newEx: [], editOpen: new Set(), dirty: false };
+  S = { id, meta, sets: d.sets, ex: {}, edit: {}, rate: {}, breaks: new Set(), joins: new Set(), newEx: [], editOpen: new Set(), dirty: false };
   for (const s of S.sets) {
     const t = tags[s.i]; if (!t) continue;
     if (t.ex) S.ex[s.i] = t.ex;
+    if (t.ex && ('fun' in t || t.ld)) S.rate[t.ex] = { fun: t.fun, ld: t.ld };
     const e = {}; for (const k of ['t', 'reps', 'kg', 'del']) if (k in t) e[k] = t[k];
     if (Object.keys(e).length) S.edit[s.i] = e;
   }
   // historia bez bieżącego treningu → podpowiedzi „jak ostatnio”
   S.prev = (BOOT.history || []).filter(h => h.id !== id);
+  // rekomendacja coacha z dnia treningu (albo dnia wcześniej)
+  const day = meta.start.slice(0, 10), plans = BOOT.summary.plans || {};
+  const [y, m, dd] = day.split('-').map(Number);
+  const prevDay = new Date(y, m - 1, dd - 1).toLocaleDateString('sv-SE');
+  S.plan = plans[day] || plans[prevDay] || [];
   renderSession();
 }
 
+// dwa hantle: od dumbbell_sum_since w zegarku jest suma obu → pokazujemy też wagę jednego
+const pairSum = exId => !!(exId && EX[exId]?.pair && S.meta.start.slice(0, 10) >= (BOOT.catalog.dumbbell_sum_since || '9999'));
 const typ = s => S.edit[s.i]?.t || s.t;
 const reps = s => S.edit[s.i]?.reps ?? s.reps;
 const kg = s => S.edit[s.i]?.kg ?? s.kg;
@@ -262,9 +301,21 @@ function suggestions(bi, block) {
   const out = [];
   S.sugSrc = S.sugSrc || {};
   const add = (id, src) => { if (id && EX[id] && !out.includes(id)) { out.push(id); S.sugSrc[bi + ':' + id] = src; } };
-  for (const h of S.prev.slice(0, 3)) add(h.order[bi], 'ostatnio');   // ta sama pozycja w ostatnich treningach
+  const prev = S.prev.slice(0, 3).map(h => h.order[bi]);   // ta sama pozycja w ostatnich treningach
+  const p = planFor(bi);
+  if (p && p[0] !== '?') add(p, 'plan');
   add(garminGuess(block), 'Garmin');
+  for (const id of prev) add(id, 'ostatnio');
   return out.slice(0, 3);
+}
+
+// sloty planu: wolne bloki (bez ćwiczenia) dostają po kolei sloty, których ćwiczeń jeszcze nie przypisano
+function planFor(bi) {
+  if (!S.plan.length || S.blocks[bi]?.ex) return null;
+  const used = new Set(S.blocks.map(b => b.ex).filter(Boolean));
+  const free = S.plan.filter(sl => !sl.some(id => used.has(id)));
+  const k = S.blocks.filter((b, i) => i < bi && !b.ex).length;
+  return free[k]?.[0] || null;
 }
 
 function topChips(exclude) {
@@ -304,14 +355,22 @@ function renderSession() {
               <button class="mini" onclick="toRest(${s.i})">→ odpoczynek</button>
               <button class="mini" onclick="toggleDel(${s.i})">${del ? 'przywróć' : 'usuń'}</button>`;
       } else {
-        h += `<span class="rk">${reps(s) ?? '?'} × ${kg(s) != null ? fmtKg(kg(s)) + ' kg' : 'bez obc.'}</span>
+        const pairNote = pairSum(b.ex) && kg(s) ? ` <span class="muted" style="font-size:.7rem">(2×${fmtKg(kg(s) / 2)})</span>` : '';
+        h += `<span class="rk">${reps(s) ?? '?'} × ${kg(s) != null ? fmtKg(kg(s)) + ' kg' : 'bez obc.'}${pairNote}</span>
               <span class="du">${Math.round(s.dur)} s</span><span class="fl">${fl ? '⚠ ' + fl : ''}</span>
               ${fl && !reps(s) ? `<button class="mini fix" onclick="toRest(${s.i})">✓ to odpoczynek</button>` : ''}`;
       }
       h += `${si > 0 ? `<button class="mini" title="Nowe ćwiczenie od tej serii" onclick="splitAt(${s.i})">✂</button>` : ''}
             <button class="mini" onclick="toggleEdit(${s.i})">${ed ? '✓' : '✎'}</button></div>`;
     });
-    h += `<div class="chips">${chips.map(id => `<button class="chip ${id === b.ex ? 'sel' : (sug.includes(id) ? 'sug' : '')}" onclick="assign(${bi},'${id}')">${esc(exName(id))}${sug.includes(id) && id !== b.ex ? `<small>${S.sugSrc[bi + ':' + id]}</small>` : ''}</button>`).join('')}
+    const pn = planFor(bi);
+    const newChip = pn && pn[0] === '?' ? `<button class="chip sug" onclick="openSheet(${bi},'${esc(pn.slice(1)).replace(/'/g, '')}')">🆕 ${esc(pn.slice(1))}<small>plan</small></button>` : '';
+    if (b.ex) {
+      const r = S.rate[b.ex] || {};
+      h += `<div class="rate">${[[1, '👍'], [0, '😐'], [-1, '👎']].map(([v, l]) => `<button class="rb ${r.fun === v ? 'on' : ''}" title="ćwiczenie" onclick="rate('${b.ex}','fun',${v})">${l}</button>`).join('')}
+        <span class="sep"></span>${[['easy', '🪶 lekko'], ['ok', '✓ ok'], ['hard', '🔥 ciężko']].map(([v, l]) => `<button class="rb ${r.ld === v ? 'on' : ''}" title="ciężar" onclick="rate('${b.ex}','ld','${v}')">${l}</button>`).join('')}</div>`;
+    }
+    h += `<div class="chips">${newChip}${chips.map(id => `<button class="chip ${id === b.ex ? 'sel' : (sug.includes(id) ? 'sug' : '')}" onclick="assign(${bi},'${id}')">${esc(exName(id))}${sug.includes(id) && id !== b.ex ? `<small>${S.sugSrc[bi + ':' + id]}</small>` : ''}</button>`).join('')}
       <button class="chip search" onclick="openSheet(${bi})">🔍 inne…</button></div></div>`;
   });
 
@@ -328,6 +387,11 @@ function renderSession() {
 }
 
 function mark() { S.dirty = true; renderSession(); }
+function rate(ex, k, v) {
+  const r = S.rate[ex] = S.rate[ex] || {};
+  if (r[k] === v) delete r[k]; else r[k] = v;
+  mark();
+}
 function assign(bi, id) {
   const b = S.blocks[bi];
   for (const s of b.sets) S.ex[s.i] = id;
@@ -380,10 +444,10 @@ function leave() {
 
 /* ---------- WYSZUKIWARKA / NOWE ĆWICZENIE ---------- */
 let newExOpen = false;
-function openSheet(bi) {
+function openSheet(bi, q) {
   sheetCb = id => assign(bi, id);
   newExOpen = false;
-  $('q').value = ''; renderSheet();
+  $('q').value = q || ''; renderSheet();
   $('sheet').classList.add('open'); $('sheetbg').classList.add('open');
   setTimeout(() => $('q').focus(), 50);
 }
@@ -434,10 +498,14 @@ function addEx() {
 
 /* ---------- ZAPIS ---------- */
 $('savebtn').onclick = async () => {
-  const sets = {};
+  const sets = {}, rated = new Set();
   for (const s of S.sets) {
     const o = { ...(S.edit[s.i] || {}) };
-    if (S.ex[s.i] && typ(s) === 'A') o.ex = S.ex[s.i];
+    if (S.ex[s.i] && typ(s) === 'A') {
+      o.ex = S.ex[s.i];
+      const r = S.rate[o.ex];
+      if (r && !rated.has(o.ex) && !o.del) { rated.add(o.ex); if (r.fun !== undefined) o.fun = r.fun; if (r.ld) o.ld = r.ld; }
+    }
     if (Object.keys(o).length) sets[s.i] = o;
   }
   $('savebtn').disabled = true;
