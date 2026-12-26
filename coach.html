@@ -434,7 +434,7 @@ function renderPlan(md) {
     const l = raw.trim();
     if (!l || /^-{3,}$/.test(l)) continue;
     const plain = l.replace(/\*\*/g, '').replace(/^#+\s*/, '').replace(/^\d+\.\s+/, '');
-    const head = !/^[-•]/.test(l) && /^(#|\*\*)/.test(l) && plain.match(/^(.{3,90}?)\s*\(([^)]*\d+\s*min[^)]*)\):?\s*(.*)$/);
+    const head = !/^[-•]/.test(l) && !/^(jaka sesja|miejsce|uwaga)/i.test(plain) && /^(#|\*\*)/.test(l) && plain.match(/^(.{3,90}?)\s*\(([^)]*\d+\s*min[^)]*)\):?\s*(.*)$/);
     const varB = /^wariant b/i.test(plain);
     if (head || varB) {
       const m = head || [0, plain.replace(/:.*$/, ''), '', plain.replace(/^[^:]*:?\s*/, '')];
