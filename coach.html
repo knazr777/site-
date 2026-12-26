@@ -425,12 +425,9 @@ function getWarunki() {
 }
 
 /* ---------- CZYTELNY UKŁAD PLANU ----------
-   Markdown coacha → tytuł z czasem, kroki, zwinięte „dlaczego” i wariant B.
-   Nieznany format → zwykły markdown, więc nic nie ginie. */
-function renderPlan(md) {
-  // najważniejsze liczby pogrubione: serie×powt., ciężar, RIR, tętno
-  const hl = t => t.includes('**') ? t : t.replace(/\d+(?:[–-]\d+)?\s?×\s?\d+(?:[–-]\d+)?(?: s)?|\d+(?:,\d+)? kg(?: na hantel)?|RIR \d(?:[–-]\d)?\+?|\d{3}[–-]\d{3} BPM/g, '**$&**');
-  const inl = t => marked.parseInline(t.trim());
+   parsePlan/parseStep rozbierają markdown coacha; renderPlan rysuje go na stronie,
+   telegramPlan składa wiadomość. Nieznany format → zwykły markdown, więc nic nie ginie. */
+function parsePlan(md) {
   const why = [], tips = [], secs = [];
   let cur = null, mode = 'why';
   for (const raw of md.split('\n')) {
@@ -453,8 +450,10 @@ function renderPlan(md) {
     else if (mode === 'sec') cur.text.push(l);
     else tips.push(l.replace(/^[-•]\s+/, ''));
   }
-  if (!secs.some(s => !s.alt && s.items.length)) return marked.parse(md);
+  return secs.some(s => !s.alt && s.items.length) ? { secs, tips, why } : null;
+}
 
+function parseStep(it) {
   // rozgrzewka / rozciąganie → lista: ćwiczenie + dawka (od coacha, a gdy brak — z katalogu)
   const moves = (body, warm) => {
     const list = typeof Mob !== 'undefined' ? Mob.list : [];
@@ -481,9 +480,8 @@ function renderPlan(md) {
         rows.push([e.n, /\d/.test(rest) ? rest.replace(/^po /, '') : all ? all.replace(/^po /i, '') : def]);
       });
     }
-    return `<ul class="moves">${rows.map(([n, d]) => `<li><span>${inl(d ? n : hl(n))}</span>${d ? `<b>${inl(d)}</b>` : ''}</li>`).join('')}</ul>`;
+    return rows;
   };
-  const step = it => {
     let [main, ...alts] = it.split(/\s*\|\s*(?=zamiennik)/i);
     const link = main.match(/https:\/\/nzr-hub\.uk\/mobilnosc\.html\?d=[\d,]+/)?.[0];
     if (link) main = main.replace(link, '').replace(/[\s—–-]+$/, '');
@@ -492,13 +490,28 @@ function renderPlan(md) {
     const t = label.match(/^(.*?)\s*\(([^)]*\bmin)\)$/); if (t) label = t[1];
     if (/^link$/i.test(label)) label = '';
     if (/^link:?$/i.test(body.trim())) body = '';
-    const mv = /rozgrzewka|rozciąganie|po biegu|schłodzenie|mobilność/i.test(label) ? moves(body, /rozgrzewka/i.test(label)) : null;
-    return `<div class="plan-step">${label ? `<div class="k"><span>${inl(label)}</span>${t ? `<em>${inl(t[2])}</em>` : ''}</div>` : ''}
-      ${mv || (body.trim() ? `<div class="v">${inl(hl(body))}</div>` : '')}
-      ${alts.length ? `<div class="alt">↔ ${inl(alts.join(' ').replace(/^zamienniki?:?\s*/i, ''))}</div>` : ''}
+    const rows = /rozgrzewka|rozciąganie|po biegu|schłodzenie|mobilność/i.test(label) ? moves(body, /rozgrzewka/i.test(label)) : null;
+    return { label, time: t ? t[2] : '', body: body.trim(), alts: alts.join(' ').replace(/^zamienniki?:?\s*/i, ''), link, rows };
+}
+
+const planTime = t => t ? t.match(/~?\s*\d+(?:\s*[–-]\s*\d+)?\s*min/)?.[0] || t : '';
+
+function renderPlan(md) {
+  const plan = parsePlan(md);
+  if (!plan) return marked.parse(md);
+  const { secs, tips, why } = plan;
+  // najważniejsze liczby pogrubione: serie×powt., ciężar, RIR, tętno
+  const hl = t => t.includes('**') ? t : t.replace(/\d+(?:[–-]\d+)?\s?×\s?\d+(?:[–-]\d+)?(?: s)?|\d+(?:,\d+)? kg(?: na hantel)?|RIR \d(?:[–-]\d)?\+?|\d{3}[–-]\d{3} BPM/g, '**$&**');
+  const inl = t => marked.parseInline(t.trim());
+  const step = it => {
+    const { label, time, body, alts, link, rows } = parseStep(it);
+    const mv = rows && `<ul class="moves">${rows.map(([n, d]) => `<li><span>${inl(d ? n : hl(n))}</span>${d ? `<b>${inl(d)}</b>` : ''}</li>`).join('')}</ul>`
+    return `<div class="plan-step">${label ? `<div class="k"><span>${inl(label)}</span>${time ? `<em>${inl(time)}</em>` : ''}</div>` : ''}
+      ${mv || (body ? `<div class="v">${inl(hl(body))}</div>` : '')}
+      ${alts ? `<div class="alt">↔ ${inl(alts)}</div>` : ''}
       ${link ? `<a class="plan-btn" href="${link}">🤸 Pokaż instrukcje</a>` : ''}</div>`;
   };
-  const time = t => t ? `<span>${inl(t.match(/~?\s*\d+(?:\s*[–-]\s*\d+)?\s*min/)?.[0] || t)}</span>` : '';
+  const time = t => t ? `<span>${inl(planTime(t))}</span>` : '';
   return '<div class="plan">' + secs.map(s => s.alt
     ? `<details class="plan-alt"><summary>Wariant B: ${inl(s.title)}${s.time ? ` (${inl(s.time)})` : ''}</summary>
         ${s.text.map(t => `<p>${inl(t)}</p>`).join('')}${s.items.length ? `<ul>${s.items.map(i => `<li>${inl(i)}</li>`).join('')}</ul>` : ''}</details>`
@@ -507,6 +520,47 @@ function renderPlan(md) {
     + (tips.length ? `<div class="plan-tip">💡 ${tips.map(inl).join('<br>')}</div>` : '')
     + (why.length ? `<details class="plan-why" style="margin-top:12px"><summary>Dlaczego taki trening?</summary>${why.map(w => `<p>${inl(w)}</p>`).join('')}</details>` : '')
     + '</div>';
+}
+
+/* Wiadomość na Telegram (HTML: b, i, a, blockquote). n8n → Coach Save → „MD to HTML” bierze pole telegram_html. */
+function telegramPlan(md) {
+  const plan = parsePlan(md);
+  if (!plan) return '';
+  const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const txt = t => esc(t.trim()).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*\*/g, '');
+  const bare = t => esc(t.replace(/\*\*/g, '').trim());
+  const up = t => t.replace(/^./, c => c.toUpperCase());
+  const quote = (h, body) => `<blockquote expandable><b>${h}</b>\n${body}</blockquote>`;
+  const icon = l => /rozgrzewka/i.test(l) ? '🔥 ' : /rozciąganie|po biegu|mobilność/i.test(l) ? '🤸 ' : /przerwy/i.test(l) ? '⏸ '
+    : /bieg|interwał|marsz/i.test(l) ? '🏃 ' : /schłodzenie/i.test(l) ? '🌬 ' : /^[\p{L}\d]/u.test(l) ? '▪️ ' : '';
+  const out = [];
+  for (const s of plan.secs.filter(s => !s.alt)) {
+    out.push(`<b>${/bieg/i.test(s.title) && !/siła/i.test(s.title) ? '🏃' : /mobiln/i.test(s.title) ? '🤸' : '🏋️'} ${bare(s.title).toUpperCase()}</b>`
+      + (s.time ? `\n⏱ ${bare(planTime(s.time))}` : '') + s.text.map(t => '\n' + txt(t)).join(''));
+    const mob = /mobiln/i.test(s.title), rows = [];
+    for (const it of s.items) {
+      const p = parseStep(it), l = [];
+      // dzień mobilny: same ćwiczenia z dawką → jedna zwarta lista
+      if (mob && p.label && p.body && !p.rows) { rows.push(`• ${bare(p.label)} — <b>${bare(p.body)}</b>`); continue; }
+      if (rows.length) out.push(rows.splice(0).join('\n'));
+      if (p.label) l.push(`${icon(p.label)}<b>${bare(p.label).toUpperCase()}</b>${p.time ? ` · ${bare(p.time)}` : ''}`);
+      if (p.rows) p.rows.forEach(([n, d]) => l.push(`• ${bare(n)}${d ? ` — <b>${bare(d)}</b>` : ''}`));
+      else if (p.body) {
+        const m = p.body.replace(/\*\*/g, '').match(/^(\D{3,}?),?\s+(\d+(?:[–-]\d+)?\s?(?:×|rund)[^,]*)(?:,\s*(.*))?$/);
+        l.push(m ? `${up(bare(m[1]))}\n<b>${bare(m[2])}</b>${m[3] ? ` · ${bare(m[3])}` : ''}` : txt(p.body));
+      }
+      if (p.alts) l.push(`<i>↔ ${bare(p.alts)}</i>`);
+      if (p.link) l.push(`<a href="${p.link}">Pokaż instrukcje ruchu</a>`);
+      if (l.length) out.push(l.join('\n'));
+    }
+    if (rows.length) out.push(rows.join('\n'));
+  }
+  if (plan.tips.length) out.push(`💡 ${plan.tips.map(txt).join('\n')}`);
+  for (const s of plan.secs.filter(s => s.alt))
+    out.push(quote(`Wariant B: ${bare(s.title)}${s.time ? ` · ${bare(planTime(s.time))}` : ''}`, [...s.text.map(txt), ...s.items.map(i => `• ${txt(i)}`)].join('\n')));
+  if (plan.why.length) out.push(quote('Dlaczego taki trening?', plan.why.map(txt).join('\n')));
+  const html = out.join('\n\n');
+  return html.length < 4000 ? html : '';   // limit Telegrama to 4096 znaków
 }
 
 async function generate() {
@@ -564,7 +618,7 @@ async function sendToTelegram() {
     const res = await fetch(`${N8N}/coach-save`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...lastPayload, rekomendacja: lastRec }),
+      body: JSON.stringify({ ...lastPayload, rekomendacja: lastRec, telegram_html: telegramPlan(lastRec) }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     document.getElementById('sent-badge').classList.add('visible');
