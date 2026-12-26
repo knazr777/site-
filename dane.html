@@ -39,7 +39,7 @@
       transition: background 0.15s, color 0.15s;
     }
     .topnav a:hover, .topnav a.active { background: #1e2330; color: #f1f5f9; }
-    .spacer { flex: 1; }
+    .refresh-row { display: flex; justify-content: flex-end; max-width: 520px; margin: 0 auto; padding: 8px 16px; }
     .refresh-btn {
       background: none;
       border: 1px solid #2d3348;
@@ -237,6 +237,14 @@
       max-width: 520px;
       margin: 0 auto;
     }
+
+    /* PASEK: na telefonie wszystkie zakładki mieszczą się w szerokości ekranu */
+    .n8n-link { display: block; text-align: center; margin: 28px auto 16px; font-size: 0.7rem; color: #475569; text-decoration: none; position: relative; z-index: 1; }
+    @media (max-width: 600px) {
+      .topnav { gap: 0; padding: 6px 4px; }
+      .topnav a { flex: 1 1 0; min-width: 0; padding: 6px 0; text-align: center; font-size: 0.7rem; white-space: nowrap; }
+      .topnav .ic { display: block; font-size: 1.05rem; line-height: 1.35; }
+    }
   </style>
 </head>
 <body>
@@ -244,18 +252,18 @@
 <img class="bg-fixed" src="4.png" alt="">
 
 <nav class="topnav">
-  <a href="/">🏠 Hub</a>
-  <a href="/dane.html" class="active">📊 Dane</a>
-  <a href="/coach.html">🤖 Coach</a>
-  <a href="/sila.html">🏋️ Siła</a>
-  <a href="/mobilnosc.html">🤸 Rozciąganie</a>
-  <a href="/cel.html">🎯 Cel</a>
-  <a href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">⚙️ n8n</a>
-  <div class="spacer"></div>
+  <a href="/"><span class="ic">🏠</span> Hub</a>
+  <a href="/dane.html" class="active"><span class="ic">📊</span> Dane</a>
+  <a href="/coach.html"><span class="ic">🤖</span> Coach</a>
+  <a href="/sila.html"><span class="ic">🏋️</span> Siła</a>
+  <a href="/mobilnosc.html"><span class="ic">🤸</span> Stretch</a>
+  <a href="/cel.html"><span class="ic">🎯</span> Cel</a>
+</nav>
+<div class="refresh-row">
   <button class="refresh-btn" id="refreshBtn" onclick="triggerRefresh()">
     <span class="spin">↻</span> Odśwież
   </button>
-</nav>
+</div>
 
 <div class="moto-strip">
   <img class="moto-strip-img" src="3.png" alt="" loading="lazy">
@@ -271,6 +279,7 @@
 
 <div class="toast" id="toast"></div>
 
+<a class="n8n-link" href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">n8n</a>
 <script>
 const API     = 'https://n8n.nzr-hub.uk/webhook/dane';
 const REFRESH = 'https://n8n.nzr-hub.uk/webhook/refresh';

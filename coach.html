@@ -254,18 +254,43 @@
       z-index: 0;
     }
     .page { position: relative; z-index: 1; }
+
+    /* PLAN: czytelny układ rekomendacji */
+    .plan a { color: #93c5fd; }
+    .result-text .mob-link { font-weight: inherit; }
+    .plan-why, .plan-alt { border: 1px solid #1e2d4a; border-radius: 10px; margin-bottom: 14px; padding: 10px 14px; font-size: 0.86rem; }
+    .plan-why summary, .plan-alt summary { cursor: pointer; color: #94a3b8; font-weight: 600; font-size: 0.82rem; }
+    .plan-why p, .plan-alt p, .plan-alt ul { margin: 8px 0 0; }
+    .plan-title { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: 4px 0 6px; }
+    .plan-title b { font-size: 1.08rem; line-height: 1.35; color: #f8fafc; }
+    .plan-title span { flex: none; background: #1e3a5f; color: #dbeafe; border-radius: 999px; padding: 3px 10px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+    .plan-step { padding: 11px 0; border-top: 1px solid #1e2d4a; }
+    .plan-step .k { display: flex; justify-content: space-between; gap: 10px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; color: #7c93f8; margin-bottom: 3px; }
+    .plan-step .k em { font-style: normal; color: #cbd5e1; white-space: nowrap; }
+    .plan-step .v { font-size: 0.92rem; line-height: 1.5; }
+    .plan-step .v strong { color: #fff; }
+    .plan-step .alt { font-size: 0.78rem; line-height: 1.45; color: #7f8ea3; margin-top: 4px; }
+    .plan-btn { display: inline-block; margin-top: 8px; padding: 7px 12px; border: 1px solid #2d4a75; border-radius: 8px; font-size: 0.8rem; text-decoration: none; }
+    .plan-tip { background: #1e2330; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 0.84rem; line-height: 1.5; color: #cbd5e1; }
+
+    /* PASEK: na telefonie wszystkie zakładki mieszczą się w szerokości ekranu */
+    .n8n-link { display: block; text-align: center; margin: 28px auto 16px; font-size: 0.7rem; color: #475569; text-decoration: none; position: relative; z-index: 1; }
+    @media (max-width: 600px) {
+      .topnav { gap: 0; padding: 6px 4px; }
+      .topnav a { flex: 1 1 0; min-width: 0; padding: 6px 0; text-align: center; font-size: 0.7rem; white-space: nowrap; }
+      .topnav .ic { display: block; font-size: 1.05rem; line-height: 1.35; }
+    }
   </style>
 </head>
 <body>
 
 <nav class="topnav">
-  <a href="/">🏠 Hub</a>
-  <a href="/dane.html">📊 Dane</a>
-  <a href="/coach.html" class="active">🤖 Coach</a>
-  <a href="/sila.html">🏋️ Siła</a>
-  <a href="/mobilnosc.html">🤸 Rozciąganie</a>
-  <a href="/cel.html">🎯 Cel</a>
-  <a href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">⚙️ n8n</a>
+  <a href="/"><span class="ic">🏠</span> Hub</a>
+  <a href="/dane.html"><span class="ic">📊</span> Dane</a>
+  <a href="/coach.html" class="active"><span class="ic">🤖</span> Coach</a>
+  <a href="/sila.html"><span class="ic">🏋️</span> Siła</a>
+  <a href="/mobilnosc.html"><span class="ic">🤸</span> Stretch</a>
+  <a href="/cel.html"><span class="ic">🎯</span> Cel</a>
 </nav>
 
 <img class="bg-fixed" src="COACH.png" alt="">
@@ -374,6 +399,7 @@
   </div>
 </div>
 
+<a class="n8n-link" href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">n8n</a>
 <script src="mobilnosc.js"></script>
 <script>
 const N8N = 'https://n8n.nzr-hub.uk/webhook';
@@ -393,6 +419,61 @@ document.getElementById('czas').addEventListener('input', e =>
 
 function getWarunki() {
   return [...document.querySelectorAll('#warunki-group input:checked')].map(el => el.value);
+}
+
+/* ---------- CZYTELNY UKŁAD PLANU ----------
+   Markdown coacha → tytuł z czasem, kroki, zwinięte „dlaczego” i wariant B.
+   Nieznany format → zwykły markdown, więc nic nie ginie. */
+function renderPlan(md) {
+  // najważniejsze liczby pogrubione: serie×powt., ciężar, RIR, tętno
+  const hl = t => t.includes('**') ? t : t.replace(/\d+(?:[–-]\d+)?\s?×\s?\d+(?:[–-]\d+)?(?: s)?|\d+(?:,\d+)? kg(?: na hantel)?|RIR \d(?:[–-]\d)?\+?|\d{3}[–-]\d{3} BPM/g, '**$&**');
+  const inl = t => marked.parseInline(t.trim());
+  const why = [], tips = [], secs = [];
+  let cur = null, mode = 'why';
+  for (const raw of md.split('\n')) {
+    const l = raw.trim();
+    if (!l || /^-{3,}$/.test(l)) continue;
+    const plain = l.replace(/\*\*/g, '').replace(/^#+\s*/, '').replace(/^\d+\.\s+/, '');
+    const head = !/^[-•]/.test(l) && /^(#|\*\*)/.test(l) && plain.match(/^(.{3,90}?)\s*\(([^)]*\d+\s*min[^)]*)\):?\s*(.*)$/);
+    const varB = /^wariant b/i.test(plain);
+    if (head || varB) {
+      const m = head || [0, plain.replace(/:.*$/, ''), '', plain.replace(/^[^:]*:?\s*/, '')];
+      const title = m[1].replace(/^wariant [ab]\s*[—–:-]?\s*/i, '').replace(/[\s—–:-]+$/, '') || m[1];
+      // „Wariant A” i zaraz po nim „Siła — …” to ten sam trening
+      if (cur && !cur.alt && !cur.items.length && !cur.text.length && !varB) { cur.title = title; cur.time = m[2] || cur.time; }
+      else secs.push(cur = { title, time: m[2], alt: varB, items: [], text: [] });
+      if (m[3]) cur.text.push(m[3]);
+      mode = 'sec';
+    } else if (/^uwaga praktyczna/i.test(plain)) { tips.push(plain.replace(/^[^:]*:\s*/, '')); mode = 'tip'; }
+    else if (mode === 'sec' && /^[-•]\s/.test(l)) cur.items.push(l.replace(/^[-•]\s+/, ''));
+    else if (mode === 'why') why.push(l.replace(/^\d+\.\s+/, '').replace(/^\**\d*\.?\s*Jaka sesja i dlaczego:?\**:?\s*/i, ''));
+    else if (mode === 'sec') cur.text.push(l);
+    else tips.push(l.replace(/^[-•]\s+/, ''));
+  }
+  if (!secs.some(s => !s.alt && s.items.length)) return marked.parse(md);
+
+  const step = it => {
+    let [main, ...alts] = it.split(/\s*\|\s*(?=zamiennik)/i);
+    const link = main.match(/https:\/\/nzr-hub\.uk\/mobilnosc\.html\?d=[\d,]+/)?.[0];
+    if (link) main = main.replace(link, '').replace(/[\s—–-]+$/, '');
+    const m = main.match(/^((?:➕\s*)?\*\*[^*]+\*\*(?:\s*\([^)]*\))?):?\s*(.*)$/) || main.match(/^([^:|.]{2,45}):\s+(.*)$/);
+    let label = m && m[2] ? m[1].replace(/\*\*/g, '').replace(/:$/, '') : '', body = m && m[2] ? m[2] : main;
+    const t = label.match(/^(.*?)\s*\(([^)]*\bmin)\)$/); if (t) label = t[1];
+    if (/^link$/i.test(label)) label = '';
+    return `<div class="plan-step">${label ? `<div class="k"><span>${inl(label)}</span>${t ? `<em>${inl(t[2])}</em>` : ''}</div>` : ''}
+      ${body.trim() ? `<div class="v">${inl(hl(body))}</div>` : ''}
+      ${alts.length ? `<div class="alt">↔ ${inl(alts.join(' ').replace(/^zamienniki?:?\s*/i, ''))}</div>` : ''}
+      ${link ? `<a class="plan-btn" href="${link}">🤸 Pokaż instrukcje</a>` : ''}</div>`;
+  };
+  const time = t => t ? `<span>${inl(t.match(/~?\s*\d+(?:\s*[–-]\s*\d+)?\s*min/)?.[0] || t)}</span>` : '';
+  return '<div class="plan">' + secs.map(s => s.alt
+    ? `<details class="plan-alt"><summary>Wariant B: ${inl(s.title)}${s.time ? ` (${inl(s.time)})` : ''}</summary>
+        ${s.text.map(t => `<p>${inl(t)}</p>`).join('')}${s.items.length ? `<ul>${s.items.map(i => `<li>${inl(i)}</li>`).join('')}</ul>` : ''}</details>`
+    : `<div class="plan-title"><b>${inl(s.title)}</b>${time(s.time)}</div>
+        ${s.text.map(t => `<p>${inl(t)}</p>`).join('')}${s.items.map(step).join('')}`).join('')
+    + (tips.length ? `<div class="plan-tip">💡 ${tips.map(inl).join('<br>')}</div>` : '')
+    + (why.length ? `<details class="plan-why" style="margin-top:12px"><summary>Dlaczego taki trening?</summary>${why.map(w => `<p>${inl(w)}</p>`).join('')}</details>` : '')
+    + '</div>';
 }
 
 async function generate() {
@@ -427,7 +508,7 @@ async function generate() {
     const data = await res.json();
     lastPayload = payload;
     lastRec = data.rekomendacja || data.text || data.output || JSON.stringify(data);
-    document.getElementById('result-text').innerHTML = marked.parse(lastRec);
+    document.getElementById('result-text').innerHTML = renderPlan(lastRec);
     if (typeof Mob !== 'undefined') Mob.linkify(document.getElementById('result-text'));
     document.getElementById('result-card').classList.add('visible');
   } catch (e) {

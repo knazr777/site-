@@ -594,6 +594,14 @@
       pointer-events: none;
       z-index: 0;
     }
+
+    /* PASEK: na telefonie wszystkie zakładki mieszczą się w szerokości ekranu */
+    .n8n-link { display: block; text-align: center; margin: 28px auto 16px; font-size: 0.7rem; color: #475569; text-decoration: none; position: relative; z-index: 1; }
+    @media (max-width: 600px) {
+      .topnav { gap: 0; padding: 6px 4px; }
+      .topnav a { flex: 1 1 0; min-width: 0; padding: 6px 0; text-align: center; font-size: 0.7rem; white-space: nowrap; }
+      .topnav .ic { display: block; font-size: 1.05rem; line-height: 1.35; }
+    }
   </style>
 </head>
 <body>
@@ -601,13 +609,12 @@
 <img class="bg-fixed" src="CEL.png" alt="">
 
 <nav class="topnav">
-  <a href="/">🏠 Hub</a>
-  <a href="/dane.html">📊 Dane</a>
-  <a href="/coach.html">🤖 Coach</a>
-  <a href="/sila.html">🏋️ Siła</a>
-  <a href="/mobilnosc.html">🤸 Rozciąganie</a>
-  <a href="/cel.html" class="active">🎯 Cel</a>
-  <a href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">⚙️ n8n</a>
+  <a href="/"><span class="ic">🏠</span> Hub</a>
+  <a href="/dane.html"><span class="ic">📊</span> Dane</a>
+  <a href="/coach.html"><span class="ic">🤖</span> Coach</a>
+  <a href="/sila.html"><span class="ic">🏋️</span> Siła</a>
+  <a href="/mobilnosc.html"><span class="ic">🤸</span> Stretch</a>
+  <a href="/cel.html" class="active"><span class="ic">🎯</span> Cel</a>
 </nav>
 
 <!-- ─── HERO ─── -->
@@ -1010,6 +1017,7 @@
 
 </div><!-- /page -->
 
+<a class="n8n-link" href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">n8n</a>
 <script>
 // ─── COUNTDOWN ───
 (function() {

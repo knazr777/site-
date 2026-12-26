@@ -7,7 +7,7 @@ const Mob = (() => {
 
   const css = document.createElement('style');
   css.textContent = `
-    .mob-link { background: none; border: none; border-bottom: 1px dashed #60a5fa; color: #93c5fd; font: inherit; padding: 0; cursor: pointer; text-align: left; }
+    .mob-link { color: #93c5fd; text-decoration: underline dashed #60a5fa 1px; text-underline-offset: 4px; cursor: pointer; }
     .mob-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 400; display: none; }
     .mob-box { position: fixed; left: 0; right: 0; bottom: 0; max-width: 560px; margin: 0 auto; max-height: 80vh; overflow-y: auto; background: #151b27; border-top: 1px solid #2d3348; border-radius: 16px 16px 0 0; z-index: 401; padding: 20px 20px 28px; display: none; color: #e2e8f0; }
     .mob-box h3 { font-size: 1.05rem; color: #f8fafc; margin: 0 0 4px; }
@@ -51,9 +51,9 @@ const Mob = (() => {
       if (parts.length < 2) continue;
       n.replaceWith(...parts.map((t, i) => {
         if (i % 2 === 0) return document.createTextNode(t);
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'mob-link'; b.textContent = t;
-        b.onclick = () => open(byName[t.toLowerCase()]);
+        const b = document.createElement('a'), id = byName[t.toLowerCase()];
+        b.className = 'mob-link'; b.textContent = t; b.href = `mobilnosc.html?d=${id}`;
+        b.onclick = ev => { ev.preventDefault(); open(id); };
         return b;
       }));
     }
