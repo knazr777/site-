@@ -109,6 +109,7 @@
   <a href="/dane.html">📊 Dane</a>
   <a href="/coach.html">🤖 Coach</a>
   <a href="/sila.html" class="active">🏋️ Siła</a>
+  <a href="/mobilnosc.html">🤸 Rozciąganie</a>
   <a href="/cel.html">🎯 Cel</a>
   <a href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">⚙️ n8n</a>
 </nav>
@@ -233,7 +234,8 @@ async function openSession(id) {
   for (const s of S.sets) {
     const t = tags[s.i]; if (!t) continue;
     if (t.ex) S.ex[s.i] = t.ex;
-    if (t.ex && ('fun' in t || t.ld)) S.rate[t.ex] = { fun: t.fun, ld: t.ld };
+    const rir = t.rir ?? { easy: 4, ok: 2, hard: 1 }[t.ld];   // stare oceny lekko/ok/ciężko → RIR
+    if (t.ex && ('fun' in t || rir !== undefined)) S.rate[t.ex] = { fun: t.fun, rir };
     const e = {}; for (const k of ['t', 'reps', 'kg', 'del']) if (k in t) e[k] = t[k];
     if (Object.keys(e).length) S.edit[s.i] = e;
   }
@@ -334,7 +336,7 @@ function renderSession() {
     <div><h2 style="margin:0">${dayLabel(S.meta.start)}</h2><div class="muted">${S.meta.dur_min} min · ${blocks.length} ćwiczeń (bloków)</div></div></div>`;
   h += `<div class="tools">`;
   if (S.prev.length && S.prev[0].order.length) h += `<button class="tool primary" onclick="likeLast()">↺ Jak ostatnio (${S.prev[0].date.slice(5).split('-').reverse().join('.')})</button>`;
-  h += `</div>`;
+  h += `</div><p class="muted" style="font-size:.75rem;margin-bottom:10px">Zapas powt. = ile jeszcze zrobiłbyś w ostatniej serii z dobrą techniką (0 = upadek).</p>`;
 
   blocks.forEach((b, bi) => {
     const sug = suggestions(bi, b);
@@ -368,7 +370,8 @@ function renderSession() {
     if (b.ex) {
       const r = S.rate[b.ex] || {};
       h += `<div class="rate">${[[1, '👍'], [0, '😐'], [-1, '👎']].map(([v, l]) => `<button class="rb ${r.fun === v ? 'on' : ''}" title="ćwiczenie" onclick="rate('${b.ex}','fun',${v})">${l}</button>`).join('')}
-        <span class="sep"></span>${[['easy', '🪶 lekko'], ['ok', '✓ ok'], ['hard', '🔥 ciężko']].map(([v, l]) => `<button class="rb ${r.ld === v ? 'on' : ''}" title="ciężar" onclick="rate('${b.ex}','ld','${v}')">${l}</button>`).join('')}</div>`;
+        <span class="sep"></span><span class="muted" style="font-size:.75rem" title="Ostatnia seria: ile powtórzeń zrobiłbyś jeszcze z dobrą techniką? 0 = upadek">Zapas powt.</span>
+        ${[0, 1, 2, 3, 4].map(v => `<button class="rb ${r.rir === v ? 'on' : ''}" title="${v ? `jeszcze ${v}${v === 4 ? ' lub więcej' : ''} powt.` : 'do upadku'}" onclick="rate('${b.ex}','rir',${v})">${v === 4 ? '4+' : v}</button>`).join('')}</div>`;
     }
     h += `<div class="chips">${newChip}${chips.map(id => `<button class="chip ${id === b.ex ? 'sel' : (sug.includes(id) ? 'sug' : '')}" onclick="assign(${bi},'${id}')">${esc(exName(id))}${sug.includes(id) && id !== b.ex ? `<small>${S.sugSrc[bi + ':' + id]}</small>` : ''}</button>`).join('')}
       <button class="chip search" onclick="openSheet(${bi})">🔍 inne…</button></div></div>`;
@@ -504,7 +507,7 @@ $('savebtn').onclick = async () => {
     if (S.ex[s.i] && typ(s) === 'A') {
       o.ex = S.ex[s.i];
       const r = S.rate[o.ex];
-      if (r && !rated.has(o.ex) && !o.del) { rated.add(o.ex); if (r.fun !== undefined) o.fun = r.fun; if (r.ld) o.ld = r.ld; }
+      if (r && !rated.has(o.ex) && !o.del) { rated.add(o.ex); if (r.fun !== undefined) o.fun = r.fun; if (r.rir !== undefined) o.rir = r.rir; }
     }
     if (Object.keys(o).length) sets[s.i] = o;
   }

@@ -263,6 +263,7 @@
   <a href="/dane.html">📊 Dane</a>
   <a href="/coach.html" class="active">🤖 Coach</a>
   <a href="/sila.html">🏋️ Siła</a>
+  <a href="/mobilnosc.html">🤸 Rozciąganie</a>
   <a href="/cel.html">🎯 Cel</a>
   <a href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">⚙️ n8n</a>
 </nav>
@@ -384,6 +385,7 @@
   </div>
 </div>
 
+<script src="mobilnosc.js"></script>
 <script>
 const N8N = 'https://n8n.nzr-hub.uk/webhook';
 let lastPayload = null;
@@ -442,6 +444,7 @@ async function generate() {
     lastPayload = payload;
     lastRec = data.rekomendacja || data.text || data.output || JSON.stringify(data);
     document.getElementById('result-text').innerHTML = marked.parse(lastRec);
+    if (typeof Mob !== 'undefined') Mob.linkify(document.getElementById('result-text'));
     document.getElementById('result-card').classList.add('visible');
   } catch (e) {
     errEl.textContent = 'Błąd połączenia: ' + e.message;
