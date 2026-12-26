@@ -280,9 +280,8 @@
 <div class="toast" id="toast"></div>
 
 <a class="n8n-link" href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">n8n</a>
+<script src="swieze.js"></script>
 <script>
-const API     = 'https://n8n.nzr-hub.uk/webhook/dane';
-const REFRESH = 'https://n8n.nzr-hub.uk/webhook/refresh';
 
 // ── PROGI (dopasowane do danych użytkownika) ──────────────────────────
 const T = {
@@ -445,7 +444,7 @@ function renderPage(data) {
   const last7 = getLast7Days(zdrowie, treningi);
 
   document.getElementById('page').innerHTML = `
-    <p class="meta">Ostatnia aktualizacja: ${data.ostatnia_aktualizacja}</p>
+    <p class="meta">Ostatnia aktualizacja: ${data.ostatnia_aktualizacja}${zdrowie[0]?.bb_last != null ? ` · Body Battery ${zdrowie[0].bb_last}${zdrowie[0].bb_last_godz ? ` o ${zdrowie[0].bb_last_godz}` : ''}` : ''}</p>
 
     <!-- KARUZELA GŁÓWNA -->
     <div class="carousel-wrap">
@@ -741,30 +740,21 @@ function showToast(msg, ms=3000) {
 }
 
 // ── REFRESH ───────────────────────────────────────────────────────────
-async function triggerRefresh() {
+function odswiez(maxMin) {
   const btn = document.getElementById('refreshBtn');
-  btn.classList.add('loading');
-  try {
-    await fetch(REFRESH, { method:'GET', mode:'cors' });
-    showToast('⏳ Skrypt odpalony — dane odświeżą się za ~1 min');
-  } catch(e) {
-    showToast('❌ Błąd połączenia z n8n');
-  }
-  setTimeout(()=>btn.classList.remove('loading'), 3000);
+  return Swieze.odswiez(maxMin, (d, czekam) => {
+    renderPage(d);
+    btn.classList.toggle('loading', czekam);
+    if (czekam) showToast('⏳ Pobieram świeże dane z Garmina (do ~1,5 min)');
+  });
+}
+async function triggerRefresh() {
+  try { showToast(await odswiez(0) ? '✅ Dane odświeżone' : '⚠️ Garmin nie odpowiedział — spróbuj za chwilę'); }
+  catch(e) { showToast('❌ Błąd połączenia z n8n'); }
 }
 
-// ── LOAD ──────────────────────────────────────────────────────────────
-async function load() {
-  try {
-    const res = await fetch(API);
-    if(!res.ok) throw new Error();
-    renderPage(await res.json());
-  } catch(e) {
-    document.getElementById('page').innerHTML = '<div class="loading">Błąd ładowania danych</div>';
-  }
-}
-
-load();
+// ── LOAD ── (dane starsze niż 10 min odświeżają się same)
+odswiez(10).catch(() => { document.getElementById('page').innerHTML = '<div class="loading">Błąd ładowania danych</div>'; });
 </script>
 </body>
 </html>

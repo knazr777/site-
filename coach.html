@@ -46,7 +46,8 @@
       color: #f8fafc;
       margin-bottom: 4px;
     }
-    .page-desc { font-size: 0.82rem; color: #64748b; margin-bottom: 24px; }
+    .page-desc { font-size: 0.82rem; color: #64748b; margin-bottom: 8px; }
+    .stan { font-size: 0.82rem; color: #cbd5e1; margin-bottom: 20px; min-height: 1.3em; }
 
     .card {
       background: #1e2330;
@@ -301,6 +302,7 @@
 <div class="page">
   <h2>Coach treningowy</h2>
   <p class="page-desc">Powiedz jak się czujesz — dostaniesz dopasowaną rekomendację.</p>
+  <p class="stan" id="stan"></p>
 
   <!-- ENERGIA -->
   <div class="card">
@@ -404,6 +406,7 @@
 
 <a class="n8n-link" href="https://n8n.nzr-hub.uk" target="_blank" rel="noopener">n8n</a>
 <script src="mobilnosc.js"></script>
+<script src="swieze.js"></script>
 <script>
 const N8N = 'https://n8n.nzr-hub.uk/webhook';
 let lastPayload = null;
@@ -563,6 +566,15 @@ function telegramPlan(md) {
   return html.length < 4000 ? html : '';   // limit Telegrama to 4096 znaków
 }
 
+// Aktualny stan z Garmina nad formularzem; coach czyta ten sam plik na serwerze
+function pokazStan(d, czekam) {
+  const z = [...d.zdrowie].sort((a, b) => b.data.localeCompare(a.data))[0] || {};
+  document.getElementById('stan').textContent = `⌚ Body Battery ${z.bb_last ?? '—'}${z.bb_last_godz ? ` (${z.bb_last_godz})` : ''} · HRV ${z.hrv || '—'} · RHR ${z.rhr || '—'}`
+    + (czekam ? ' · odświeżam…' : '');
+}
+const swiezeDane = () => Swieze.odswiez(10, pokazStan).catch(() => { document.getElementById('stan').textContent = '⌚ Nie udało się pobrać danych z Garmina'; });
+swiezeDane();
+
 async function generate() {
   const btn = document.getElementById('btn-generate');
   const errEl = document.getElementById('error-msg');
@@ -579,13 +591,15 @@ async function generate() {
   };
 
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner">⟳</span> Generuję...';
+  btn.innerHTML = '<span class="spinner">⟳</span> Sprawdzam dane z Garmina...';
   document.getElementById('result-card').classList.remove('visible');
   document.getElementById('sent-badge').classList.remove('visible');
   document.getElementById('btn-send').disabled = false;
   document.getElementById('btn-send').style.display = '';
 
   try {
+    await swiezeDane();
+    btn.innerHTML = '<span class="spinner">⟳</span> Generuję...';
     const res = await fetch(`${N8N}/coach-generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
