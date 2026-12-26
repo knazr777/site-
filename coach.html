@@ -271,6 +271,9 @@
     .plan-step .v strong { color: #fff; }
     .plan-step .alt { font-size: 0.78rem; line-height: 1.45; color: #7f8ea3; margin-top: 4px; }
     .plan-btn { display: inline-block; margin-top: 8px; padding: 7px 12px; border: 1px solid #2d4a75; border-radius: 8px; font-size: 0.8rem; text-decoration: none; }
+    .moves { list-style: none; padding: 0 !important; margin: 2px 0 0 !important; font-size: 0.92rem; }
+    .moves li { display: flex; justify-content: space-between; gap: 12px; margin: 0 !important; padding: 4px 0; line-height: 1.45; }
+    .moves b { flex: none; max-width: 50%; text-align: right; color: #fff; font-weight: 600; }
     .plan-tip { background: #1e2330; border-radius: 10px; padding: 10px 14px; margin-top: 12px; font-size: 0.84rem; line-height: 1.5; color: #cbd5e1; }
 
     /* PASEK: na telefonie wszystkie zakładki mieszczą się w szerokości ekranu */
@@ -452,6 +455,34 @@ function renderPlan(md) {
   }
   if (!secs.some(s => !s.alt && s.items.length)) return marked.parse(md);
 
+  // rozgrzewka / rozciąganie → lista: ćwiczenie + dawka (od coacha, a gdy brak — z katalogu)
+  const moves = (body, warm) => {
+    const list = typeof Mob !== 'undefined' ? Mob.list : [];
+    let t = body.replace(/\*\*/g, ''), found = 0;
+    for (const e of [...list].sort((a, b) => b.n.length - a.n.length)) {
+      const re = new RegExp(e.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      t = t.replace(re, () => { found++; return `\u0001${e.id}\u0002`; });
+    }
+    if (!found) return null;
+    const segs = t.split(/[,;]\s+(?![^(]*\))|\.\s+|\s\+\s|\s+i\s+(?=\u0001)|(?<=\u0002)\s+i\s+|(?:^|\s)(?:a )?potem\s+/).map(x => (x || '').trim().replace(/[.\s—–-]+$/, '')).filter(Boolean);
+    const all = segs.find(x => !x.includes('\u0001') && /^po \d/i.test(x));
+    const rows = [];
+    for (const seg of segs) {
+      if (seg === all) continue;
+      const ids = [...seg.matchAll(/\u0001(\d+)\u0002/g)].map(m => +m[1]);
+      if (!ids.length) {
+        const x = seg.replace(/^(a )?potem /i, '').replace(/^./, c => c.toUpperCase());
+        const m = x.match(/^(.*?)\s*\((\d[^()]*)\)$/) || x.match(/^(\D{3,}?)\s+(\d+\s?×.*)$/);
+        rows.push(m ? [m[1], m[2]] : [x, '']); continue;
+      }
+      const rest = seg.replace(/\u0001\d+\u0002/g, '').replace(/^[\s:(–—-]+|[\s)]+$/g, '').trim();
+      ids.forEach(id => {
+        const e = list.find(x => x.id === id), def = (warm ? e.w || e.c : e.c || e.w) || e.d;
+        rows.push([e.n, /\d/.test(rest) ? rest.replace(/^po /, '') : all ? all.replace(/^po /i, '') : def]);
+      });
+    }
+    return `<ul class="moves">${rows.map(([n, d]) => `<li><span>${inl(d ? n : hl(n))}</span>${d ? `<b>${inl(d)}</b>` : ''}</li>`).join('')}</ul>`;
+  };
   const step = it => {
     let [main, ...alts] = it.split(/\s*\|\s*(?=zamiennik)/i);
     const link = main.match(/https:\/\/nzr-hub\.uk\/mobilnosc\.html\?d=[\d,]+/)?.[0];
@@ -460,8 +491,10 @@ function renderPlan(md) {
     let label = m && m[2] ? m[1].replace(/\*\*/g, '').replace(/:$/, '') : '', body = m && m[2] ? m[2] : main;
     const t = label.match(/^(.*?)\s*\(([^)]*\bmin)\)$/); if (t) label = t[1];
     if (/^link$/i.test(label)) label = '';
+    if (/^link:?$/i.test(body.trim())) body = '';
+    const mv = /rozgrzewka|rozciąganie|po biegu|schłodzenie|mobilność/i.test(label) ? moves(body, /rozgrzewka/i.test(label)) : null;
     return `<div class="plan-step">${label ? `<div class="k"><span>${inl(label)}</span>${t ? `<em>${inl(t[2])}</em>` : ''}</div>` : ''}
-      ${body.trim() ? `<div class="v">${inl(hl(body))}</div>` : ''}
+      ${mv || (body.trim() ? `<div class="v">${inl(hl(body))}</div>` : '')}
       ${alts.length ? `<div class="alt">↔ ${inl(alts.join(' ').replace(/^zamienniki?:?\s*/i, ''))}</div>` : ''}
       ${link ? `<a class="plan-btn" href="${link}">🤸 Pokaż instrukcje</a>` : ''}</div>`;
   };
@@ -508,6 +541,7 @@ async function generate() {
     const data = await res.json();
     lastPayload = payload;
     lastRec = data.rekomendacja || data.text || data.output || JSON.stringify(data);
+    if (typeof Mob !== 'undefined') await Mob.ready;
     document.getElementById('result-text').innerHTML = renderPlan(lastRec);
     if (typeof Mob !== 'undefined') Mob.linkify(document.getElementById('result-text'));
     document.getElementById('result-card').classList.add('visible');
