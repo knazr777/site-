@@ -319,17 +319,6 @@
     </div>
   </div>
 
-  <!-- MPH -->
-  <div class="card">
-    <div class="label">Atenza / MPH dziś</div>
-    <div class="option-group" id="mph-group">
-      <label><input type="radio" name="mph" value="nie wzięte" checked><span>Nie wzięte</span></label>
-      <label><input type="radio" name="mph" value="przed MPH"><span>Jeszcze przed dawką</span></label>
-      <label><input type="radio" name="mph" value="MPH brane niedawno"><span>Wzięte &lt;3h temu</span></label>
-      <label><input type="radio" name="mph" value="po MPH"><span>Wzięte &gt;3h temu</span></label>
-    </div>
-  </div>
-
   <!-- TYP TRENINGU -->
   <div class="card">
     <div class="label">Co chcesz dziś robić?</div>
@@ -348,6 +337,7 @@
       <label><input type="radio" name="miejsce" value="siłownia" checked><span>🏋️ Siłownia</span></label>
       <label><input type="radio" name="miejsce" value="dom"><span>🏠 Dom</span></label>
       <label><input type="radio" name="miejsce" value="na zewnątrz"><span>🌳 Na zewnątrz</span></label>
+      <label><input type="radio" name="miejsce" value="coach decyduje"><span>🤷 Coach decyduje</span></label>
     </div>
   </div>
 
@@ -356,7 +346,6 @@
     <div class="label">Warunki</div>
     <div class="option-group" id="warunki-group">
       <label><input type="checkbox" value="temperatura powyżej 25°C"><span>🌡️ Temp &gt;25°C</span></label>
-      <label><input type="checkbox" value="trening z psem"><span>🐕 Z psem</span></label>
       <label><input type="checkbox" value="dostępny rower"><span>🚴 Rower</span></label>
     </div>
   </div>
@@ -402,10 +391,6 @@ function setScore(field, val) {
 document.getElementById('czas').addEventListener('input', e =>
   document.getElementById('czas-val').textContent = e.target.value + ' min');
 
-function getMph() {
-  return document.querySelector('input[name="mph"]:checked')?.value || 'nie wzięte';
-}
-
 function getWarunki() {
   return [...document.querySelectorAll('#warunki-group input:checked')].map(el => el.value);
 }
@@ -419,7 +404,6 @@ async function generate() {
     energia: scores.energia,
     gotowosc: scores.gotowosc,
     czas_min: parseInt(document.getElementById('czas').value),
-    mph_status: getMph(),
     warunki: getWarunki(),
     typ: document.querySelector('input[name="typ"]:checked')?.value || 'coach decyduje',
     miejsce: document.querySelector('input[name="miejsce"]:checked')?.value || 'siłownia',
