@@ -344,59 +344,13 @@ function kondycjaScore(hrv, rhr, bb) {
   return Math.round(vals.reduce((a,b)=>a+b,0)/wSum*100)/100;
 }
 
-// ── STATUS REGENERACJI ────────────────────────────────────────────────
-// Używa bb_min ostatniego dnia + czas od ostatniego treningu
-function calcStatus(zdrowie, treningi) {
-  const sorted = [...zdrowie].sort((a,b)=>b.data.localeCompare(a.data));
-  // Szukaj najnowszego dnia z danymi
-  const latest = sorted[0];
-  // Użyj bb_min jako aktualnego stanu (po całym dniu / po treningu)
-  // bb_last = ostatnia znana wartość z dnia (po treningu / wieczorem) — aktualny stan
-  // fallback na bb_max jeśli bb_last niedostępne (starsze wpisy)
-  const bb = latest.bb_last != null ? latest.bb_last : latest.bb_max;
-
-  // Czas od ostatniego treningu
-  const lastT = treningi.sort((a,b)=>b.data.localeCompare(a.data))[0];
-  let hoursRest = null;
-  if (lastT) {
-    const dtStr = lastT.godzina ? `${lastT.data}T${lastT.godzina}:00` : `${lastT.data}T12:00:00`;
-    hoursRest = Math.round((Date.now() - new Date(dtStr).getTime()) / 3600000);
-  }
-
-  const scores = [s(cHRV(latest.hrv)), s(cRHR(latest.rhr)), s(cSen(latest.sen_godz)), s(cBB(bb))].filter(x=>x!==null);
-  const rawScore = scores.length ? scores.reduce((a,b)=>a+b,0)/scores.length : 0;
-  // Bonus/malus za czas odpoczynku
-  let restBonus = 0;
-  if(hoursRest!==null) {
-    if(hoursRest >= 48) restBonus = 0.15;
-    else if(hoursRest >= 24) restBonus = 0;
-    else restBonus = -0.2;
-  }
-  const finalScore = Math.max(0, Math.min(1, rawScore/2 + restBonus));
-
-  let emoji, label, color;
-  if(finalScore >= 0.8)      { emoji='🟢'; label='Gotowy na ciężki wysiłek'; color='#4ade80'; }
-  else if(finalScore >= 0.55){ emoji='🟡'; label='Umiarkowana gotowość';      color='#facc15'; }
-  else if(finalScore >= 0.35){ emoji='🟠'; label='Oszczędzaj energię';        color='#fb923c'; }
-  else                       { emoji='🔴'; label='Regeneracja priorytetem';   color='#f87171'; }
-
-  return { emoji, label, color, latest, bb, hoursRest, rawScore: finalScore };
-}
-
-function statusComment(st) {
-  const { latest, bb, hoursRest } = st;
-  const parts = [];
-  if(latest.hrv && latest.hrv < T.hrv.yellow) parts.push(`HRV ${latest.hrv} — poniżej normy`);
-  if(latest.rhr && latest.rhr > T.rhr.yellow) parts.push(`RHR podwyższone (${latest.rhr} bpm)`);
-  if(latest.sen_godz && latest.sen_godz < T.sen.yellow) parts.push(`Krótki sen (${latest.sen_godz.toFixed(1)}h)`);
-  if(bb && bb < T.bb.yellow) parts.push(`Niskie Body Battery (${bb})`);
-  if(hoursRest !== null && hoursRest < 20) parts.push(`Ostatni trening ${hoursRest}h temu — krótki odpoczynek`);
-  if(parts.length === 0) {
-    return st.rawScore >= 0.8
-      ? 'Wszystkie wskaźniki w normie. Dobry moment na mocniejszy trening.'
-      : 'Parametry w porządku — trenuj zgodnie z planem.';
-  }
-  return parts.join('. ') + '.';
+// ── STATUS DNIA ───────────────────────────────────────────────────────
+// Werdykt liczy serwer (day_status() w strength_sync.py) — ten sam widać w coach.html i dostaje go coach
+function calcStatus(zdrowie, stan) {
+  const latest = [...zdrowie].sort((a,b)=>b.data.localeCompare(a.data))[0] || {};
+  const bb = latest.bb_last != null ? latest.bb_last : latest.bb_max;   // bb_last = aktualny stan
+  return { latest, bb, emoji: stan?.ikona ?? '⚪', label: stan?.tytul ?? 'Brak danych', opis: stan?.opis ?? '',
+    color: { zielony:'#4ade80', zolty:'#facc15', czerwony:'#f87171' }[stan?.kolor] ?? '#94a3b8' };
 }
 
 // ── INTENSYWNOŚĆ TRENINGU ─────────────────────────────────────────────
@@ -440,7 +394,7 @@ function renderPage(data) {
   const zdrowie  = [...data.zdrowie].sort((a,b)=>b.data.localeCompare(a.data));
   const treningi = [...data.treningi].sort((a,b)=>b.data.localeCompare(a.data));
 
-  const st    = calcStatus(zdrowie, treningi);
+  const st    = calcStatus(zdrowie, data.stan_dnia);
   const last7 = getLast7Days(zdrowie, treningi);
 
   document.getElementById('page').innerHTML = `
@@ -461,11 +415,11 @@ function renderPage(data) {
           <div class="status-top">
             <div class="status-emoji">${st.emoji}</div>
             <div>
-              <div class="status-label">Regeneracja</div>
+              <div class="status-label">Obciążenie i regeneracja</div>
               <div class="status-value" style="color:${st.color}">${st.label}</div>
             </div>
           </div>
-          <p class="status-comment">${statusComment(st)}</p>
+          <p class="status-comment">${st.opis}</p>
           <div class="pills">
             <div class="pill">
               <div class="p-label">HRV</div>

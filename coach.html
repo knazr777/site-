@@ -570,34 +570,20 @@ function telegramPlan(md) {
   return html.length < 4000 ? html : '';   // limit Telegrama to 4096 znaków
 }
 
-// Poziom obciążenia 🟢🟡🔴 (liczy load_level() w strength_sync.py; te same progi co level_text())
-function opisPoziomu(p) {
-  const h = x => String(x).replace('.', ','), dni = n => n === 1 ? '1 dzień' : `${n} dni`;
-  const why = [];
-  if (p.kroki_ponad_norme >= 1500) why.push(`kroki ${p.kroki_ponad_norme.toLocaleString('pl-PL')} dziennie ponad Twoją normę`);
-  if (p.dni_treningu_7 >= 6 && p.min_treningu_7 >= 120) why.push(`${p.dni_treningu_7} z 7 dni z treningiem`);
-  const obc = why.length > 0;
-  if (p.krotki_sen) why.push(`krótki sen, średnio ${h(p.sen_3dni)} h na dobę`);
-  const powod = why.join(' + ') + (obc && p.trwa_dni > 1 ? ` (od ${dni(p.trwa_dni)})` : '');
-  return {
-    zielony: ['🟢 Obciążenie w normie', 'Możesz trenować ciężko, jeśli nic Ci nie dolega.'],
-    zolty: [`🟡 ${obc ? 'Lżej niż zwykle' : 'Ciężko, ale krócej'}`, powod],
-    czerwony: ['🔴 Dziś bez siły i biegu', powod],
-  }[p.poziom];
-}
-function pokazPoziom(p) {
-  const el = document.getElementById('poziom'), t = p && opisPoziomu(p);
-  el.hidden = !t;
-  if (!t) return;
+// Werdykt dnia 🟢🟡🔴 — liczy go serwer (day_status() w strength_sync.py), ten sam widać w dane.html
+function pokazPoziom(st) {
+  const el = document.getElementById('poziom');
+  el.hidden = !st;
+  if (!st) return;
   const opis = document.createElement('small');
-  opis.textContent = t[1].replace(/^./, c => c.toUpperCase());
-  el.className = `poziom ${p.poziom}`;
-  el.replaceChildren(t[0], opis);
+  opis.textContent = st.opis;
+  el.className = `poziom ${st.kolor}`;
+  el.replaceChildren(`${st.ikona} ${st.tytul}`, opis);
 }
 
 // Aktualny stan z Garmina nad formularzem; coach czyta ten sam plik na serwerze
 function pokazStan(d, czekam) {
-  pokazPoziom(d.poziom_obciazenia);
+  pokazPoziom(d.stan_dnia);
   const z = [...d.zdrowie].sort((a, b) => b.data.localeCompare(a.data))[0] || {};
   document.getElementById('stan').textContent = `⌚ Body Battery ${z.bb_last ?? '—'}${z.bb_last_godz ? ` (${z.bb_last_godz})` : ''} · HRV ${z.hrv || '—'} · RHR ${z.rhr || '—'}`
     + (czekam ? ' · odświeżam…' : '');
