@@ -47,6 +47,9 @@
       margin-bottom: 4px;
     }
     .page-desc { font-size: 0.82rem; color: #64748b; margin-bottom: 8px; }
+    .poziom { font-size: 0.95rem; line-height: 1.4; color: #f1f5f9; background: rgba(15,23,42,0.6); border-left: 4px solid #94a3b8; border-radius: 10px; padding: 10px 14px; margin-bottom: 10px; }
+    .poziom.zielony { border-color: #22c55e; } .poziom.zolty { border-color: #eab308; } .poziom.czerwony { border-color: #ef4444; }
+    .poziom small { display: block; color: #cbd5e1; margin-top: 2px; }
     .stan { font-size: 0.82rem; color: #cbd5e1; margin-bottom: 20px; min-height: 1.3em; }
 
     .card {
@@ -302,6 +305,7 @@
 <div class="page">
   <h2>Coach treningowy</h2>
   <p class="page-desc">Powiedz jak się czujesz — dostaniesz dopasowaną rekomendację.</p>
+  <div class="poziom" id="poziom" hidden></div>
   <p class="stan" id="stan"></p>
 
   <!-- ENERGIA -->
@@ -566,8 +570,34 @@ function telegramPlan(md) {
   return html.length < 4000 ? html : '';   // limit Telegrama to 4096 znaków
 }
 
+// Poziom obciążenia 🟢🟡🔴 (liczy load_level() w strength_sync.py; te same progi co level_text())
+function opisPoziomu(p) {
+  const h = x => String(x).replace('.', ','), dni = n => n === 1 ? '1 dzień' : `${n} dni`;
+  const why = [];
+  if (p.kroki_ponad_norme >= 1500) why.push(`kroki ${p.kroki_ponad_norme.toLocaleString('pl-PL')} dziennie ponad Twoją normę`);
+  if (p.dni_treningu_7 >= 6 && p.min_treningu_7 >= 120) why.push(`${p.dni_treningu_7} z 7 dni z treningiem`);
+  const obc = why.length > 0;
+  if (p.krotki_sen) why.push(`krótki sen, średnio ${h(p.sen_3dni)} h na dobę`);
+  const powod = why.join(' + ') + (obc && p.trwa_dni > 1 ? ` (od ${dni(p.trwa_dni)})` : '');
+  return {
+    zielony: ['🟢 Obciążenie w normie', 'Możesz trenować ciężko, jeśli nic Ci nie dolega.'],
+    zolty: [`🟡 ${obc ? 'Lżej niż zwykle' : 'Ciężko, ale krócej'}`, powod],
+    czerwony: ['🔴 Dziś bez siły i biegu', powod],
+  }[p.poziom];
+}
+function pokazPoziom(p) {
+  const el = document.getElementById('poziom'), t = p && opisPoziomu(p);
+  el.hidden = !t;
+  if (!t) return;
+  const opis = document.createElement('small');
+  opis.textContent = t[1].replace(/^./, c => c.toUpperCase());
+  el.className = `poziom ${p.poziom}`;
+  el.replaceChildren(t[0], opis);
+}
+
 // Aktualny stan z Garmina nad formularzem; coach czyta ten sam plik na serwerze
 function pokazStan(d, czekam) {
+  pokazPoziom(d.poziom_obciazenia);
   const z = [...d.zdrowie].sort((a, b) => b.data.localeCompare(a.data))[0] || {};
   document.getElementById('stan').textContent = `⌚ Body Battery ${z.bb_last ?? '—'}${z.bb_last_godz ? ` (${z.bb_last_godz})` : ''} · HRV ${z.hrv || '—'} · RHR ${z.rhr || '—'}`
     + (czekam ? ' · odświeżam…' : '');
